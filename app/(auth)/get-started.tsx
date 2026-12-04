@@ -207,6 +207,30 @@ export default function GetStarted() {
     router.replace('/(tabs)/home');
   };
 
+  // Local dev only — lets you reach the app without Google Sign-In when
+  // testing on a port Google OAuth isn't configured for. Hard-gated by
+  // __DEV__ (false in any production build) and the backend route is itself
+  // gated by NODE_ENV, so this can never work outside local dev.
+  const handleDevLogin = async () => {
+    setGoogleLoading(true);
+    setError('');
+    try {
+      const res = await api.post<{
+        token: string;
+        user: { id: string; phone: string; name: string };
+        needsProfile: boolean;
+      }>('/api/auth/dev-login', {});
+
+      await setToken(res.token);
+      dispatch(loginSuccess({ token: res.token, id: res.user.id, phone: res.user.phone || '', name: res.user.name || '' }));
+      await finishLogin(dispatch, pendingAction);
+    } catch (e: any) {
+      setError(e.message || 'Dev login failed');
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
   const openLink = (url: string) => {
     WebBrowser.openBrowserAsync(url).catch(() => {});
   };
@@ -298,6 +322,16 @@ export default function GetStarted() {
         <Pressable onPress={handleSkip} hitSlop={12}>
           <Text style={styles.skipText} maxFontSizeMultiplier={MAX_FONT_SCALE}>Skip for now</Text>
         </Pressable>
+
+        {__DEV__ && (
+          <Pressable
+            style={[styles.devBtn, googleLoading && styles.googleBtnDisabled]}
+            onPress={handleDevLogin}
+            disabled={googleLoading}
+          >
+            <Text style={styles.devBtnText} maxFontSizeMultiplier={MAX_FONT_SCALE}>Dev Login (local only)</Text>
+          </Pressable>
+        )}
 
         <Text style={styles.terms} maxFontSizeMultiplier={MAX_FONT_SCALE}>
           By continuing, you agree to our{'\n'}
@@ -463,6 +497,20 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.bold,
     fontSize: FontSize.lg,
     color: Colors.primaryAccent,
+  },
+
+  devBtn: {
+    marginTop: Spacing.xs,
+    paddingVertical: Spacing.xs,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: Colors.borderStrong,
+  },
+  devBtnText: {
+    fontFamily: FontFamily.medium,
+    fontSize: FontSize.sm,
+    color: Colors.textSecondary,
   },
 
   terms: {

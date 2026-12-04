@@ -85,11 +85,11 @@ async function handleShare(item: MarketRate) {
   });
 }
 
-function PriceRowItem({ item, tint, label, subLabel, isFav, onToggleFav }: {
-  item: MarketRate; tint: string; label: string; subLabel: string; isFav: boolean; onToggleFav: () => void;
+function PriceRowItem({ item, tint, label, subLabel, isFav, onToggleFav, isLast }: {
+  item: MarketRate; tint: string; label: string; subLabel: string; isFav: boolean; onToggleFav: () => void; isLast?: boolean;
 }) {
   return (
-    <View style={listStyles.row}>
+    <View style={[listStyles.row, isLast && { borderBottomWidth: 0 }]}>
       <View style={[listStyles.imgWrap, { backgroundColor: tint }]}>
         {item.image_url
           ? <Image source={{ uri: item.image_url }} style={listStyles.img} contentFit="contain" />
@@ -105,10 +105,10 @@ function PriceRowItem({ item, tint, label, subLabel, isFav, onToggleFav }: {
       <Text style={listStyles.price}>₹{item.today}<Text style={listStyles.unit}>/{item.unit}</Text></Text>
 
       <Pressable onPress={onToggleFav} hitSlop={8} style={listStyles.heartBtn}>
-        <Ionicons name={isFav ? 'heart' : 'heart-outline'} size={18} color={isFav ? Colors.danger : Colors.textMuted} />
+        <Ionicons name={isFav ? 'heart' : 'heart-outline'} size={17} color={isFav ? Colors.danger : Colors.textMuted} />
       </Pressable>
       <Pressable style={listStyles.shareBtn} onPress={() => handleShare(item)} hitSlop={8}>
-        <Ionicons name="share-social-outline" size={14} color={Colors.primaryAccent} />
+        <Ionicons name="share-social-outline" size={13} color={Colors.primaryAccent} />
       </Pressable>
     </View>
   );
@@ -119,7 +119,7 @@ function PriceGridItem({ item, tint, label, subLabel, isFav, onToggleFav }: {
 }) {
   return (
     <View style={gridStyles.card}>
-      <View style={[gridStyles.imgBox, { backgroundColor: tint }]}>
+      <View style={gridStyles.imgBox}>
         {item.image_url
           ? <Image source={{ uri: item.image_url }} style={gridStyles.img} contentFit="contain" />
           : <View style={gridStyles.imgFallback}><Text style={gridStyles.emoji}>{item.emoji}</Text></View>
@@ -139,6 +139,18 @@ function PriceGridItem({ item, tint, label, subLabel, isFav, onToggleFav }: {
           </Pressable>
         </View>
       </View>
+    </View>
+  );
+}
+
+function EmptyState({ category }: { category: Category }) {
+  const message = category === 'favourite'
+    ? "You don't have any favourites yet. Tap the ♡ on an item to add it here."
+    : 'No items found.';
+  return (
+    <View style={emptyStyles.wrap}>
+      {category === 'favourite' && <Ionicons name="heart-outline" size={40} color={Colors.textMuted} />}
+      <Text style={emptyStyles.text}>{message}</Text>
     </View>
   );
 }
@@ -188,7 +200,7 @@ export default function PriceScreen() {
   });
 
   const now = new Date();
-  const dateLine = `${now.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} | ${now.toLocaleDateString('en-IN', { weekday: 'long' })} • Updated ${now.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
+  const dateLine = `${now.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} | ${now.toLocaleDateString('en-IN', { weekday: 'long' })}`;
 
   if (loading) return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -251,10 +263,14 @@ export default function PriceScreen() {
               returnKeyType="search"
             />
           </View>
-          <Pressable style={styles.toggleBtn} onPress={() => setIsGrid(g => !g)}>
-            <Ionicons name={isGrid ? 'grid-outline' : 'list-outline'} size={15} color={Colors.textInverse} />
-            <Text style={styles.toggleText}>{isGrid ? 'Grid' : 'List'}</Text>
-          </Pressable>
+          <View style={styles.toggleGroup}>
+            <Pressable style={[styles.toggleSeg, isGrid && styles.toggleSegActive]} onPress={() => setIsGrid(true)}>
+              <Ionicons name="grid-outline" size={15} color={isGrid ? Colors.textInverse : Colors.textMuted} />
+            </Pressable>
+            <Pressable style={[styles.toggleSeg, !isGrid && styles.toggleSegActive]} onPress={() => setIsGrid(false)}>
+              <Ionicons name="list-outline" size={15} color={!isGrid ? Colors.textInverse : Colors.textMuted} />
+            </Pressable>
+          </View>
         </View>
       </View>
 
@@ -284,8 +300,9 @@ export default function PriceScreen() {
           keyExtractor={i => i.id}
           showsVerticalScrollIndicator={false}
           style={{ flex: 1 }}
-          columnWrapperStyle={{ gap: COL_GAP, paddingHorizontal: H_PAD }}
-          contentContainerStyle={{ gap: COL_GAP, paddingTop: Spacing.sm, paddingBottom: 100 }}
+          columnWrapperStyle={filtered.length ? { gap: COL_GAP, paddingHorizontal: H_PAD } : undefined}
+          contentContainerStyle={{ flexGrow: 1, gap: COL_GAP, paddingTop: Spacing.sm, paddingBottom: 100 }}
+          ListEmptyComponent={<EmptyState category={category} />}
           renderItem={({ item, index }) => (
             <PriceGridItem
               item={item}
@@ -303,7 +320,8 @@ export default function PriceScreen() {
           data={filtered}
           keyExtractor={i => i.id}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingTop: Spacing.sm, paddingHorizontal: H_PAD, paddingBottom: 100, gap: Spacing.sm }}
+          contentContainerStyle={{ flexGrow: 1, paddingTop: Spacing.sm, paddingHorizontal: H_PAD, paddingBottom: 100 }}
+          ListEmptyComponent={<EmptyState category={category} />}
           renderItem={({ item, index }) => (
             <PriceRowItem
               item={item}
@@ -312,6 +330,7 @@ export default function PriceScreen() {
               subLabel={subLabel(item)}
               isFav={ids.includes(item.id)}
               onToggleFav={() => handleToggleFav(item.id)}
+              isLast={index === filtered.length - 1}
             />
           )}
         />
@@ -357,31 +376,44 @@ export default function PriceScreen() {
   );
 }
 
+const emptyStyles = StyleSheet.create({
+  wrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.xxl,
+    gap: Spacing.sm,
+  },
+  text: {
+    fontFamily: FontFamily.medium,
+    fontSize: FontSize.md,
+    color: Colors.textMuted,
+    textAlign: 'center',
+  },
+});
+
 const listStyles = StyleSheet.create({
   row: {
     flexDirection: 'row', alignItems: 'center',
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.lg,
-    borderWidth: 1, borderColor: Colors.border,
-    paddingHorizontal: Spacing.md, paddingVertical: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
     gap: Spacing.sm,
-    ...Shadow.sm,
+    borderBottomWidth: 1, borderBottomColor: Colors.border,
   },
   imgWrap: {
-    width: 56, height: 56, borderRadius: Radius.md,
+    width: 42, height: 42, borderRadius: Radius.md,
     alignItems: 'center', justifyContent: 'center',
     overflow: 'hidden', flexShrink: 0,
   },
-  img: { width: 56, height: 56 },
-  emoji: { fontSize: 28 },
-  info: { flex: 1, gap: 2 },
-  name: { fontFamily: FontFamily.semiBold, fontSize: FontSize.md, color: Colors.textPrimary },
+  img: { width: 42, height: 42 },
+  emoji: { fontSize: 20 },
+  info: { flex: 1, gap: 1 },
+  name: { fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.textPrimary },
   te: { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textMuted, marginTop: 1 },
-  price: { fontFamily: FontFamily.numBold, fontSize: FontSize.md, color: Colors.primaryAccent },
+  price: { fontFamily: FontFamily.numBold, fontSize: FontSize.sm, color: Colors.primaryAccent },
   unit: { fontFamily: FontFamily.num, fontSize: FontSize.xs, color: Colors.primaryAccent },
-  heartBtn: { marginLeft: Spacing.sm },
+  heartBtn: { marginLeft: Spacing.xs },
   shareBtn: {
-    marginLeft: Spacing.sm, width: 30, height: 30, borderRadius: Radius.full,
+    marginLeft: Spacing.xs, width: 26, height: 26, borderRadius: Radius.full,
     backgroundColor: Colors.primaryLight, alignItems: 'center', justifyContent: 'center',
   },
 });
@@ -392,7 +424,7 @@ const gridStyles = StyleSheet.create({
     borderRadius: Radius.xl, borderWidth: 1,
     borderColor: Colors.border, overflow: 'hidden', ...Shadow.sm,
   },
-  imgBox: { width: CARD_W, height: IMG_H, position: 'relative' },
+  imgBox: { width: CARD_W, height: IMG_H, position: 'relative', backgroundColor: Colors.surface },
   img: { width: '100%', height: '100%' },
   imgFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   emoji: { fontSize: 52 },
@@ -439,12 +471,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg, height: 46,
   },
   searchInput: { flex: 1, fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textPrimary, padding: 0 },
-  toggleBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    backgroundColor: Colors.primary, borderRadius: Radius.full,
-    paddingHorizontal: Spacing.lg, height: 46,
+  toggleGroup: {
+    flexDirection: 'row', alignItems: 'center',
+    backgroundColor: Colors.surfaceAlt, borderRadius: Radius.full,
+    padding: 3, height: 46, gap: 2,
   },
-  toggleText: { fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.textInverse },
+  toggleSeg: {
+    width: 38, height: 38, borderRadius: Radius.full,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  toggleSegActive: { backgroundColor: Colors.primary },
 
   /* title + date */
   rateHead: { marginHorizontal: Spacing.lg, marginTop: Spacing.md, marginBottom: Spacing.md },

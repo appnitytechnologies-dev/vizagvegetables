@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
-  View, Text, StyleSheet, Pressable,
+  View, Text, StyleSheet, Pressable, Dimensions,
   ScrollView, TextInput, Modal, KeyboardAvoidingView, Platform, Share,
+  NativeSyntheticEvent, NativeScrollEvent,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -14,13 +15,16 @@ import { FontFamily, FontSize } from '../../constants/typography';
 import { Spacing, Radius, Shadow } from '../../constants/spacing';
 import { TINTS } from '../../constants/tints';
 import { Image } from 'expo-image';
-import { api, ApiProduct, imgUrl } from '../../lib/api';
+import { api, ApiProduct, imgUrl, BASE_URL, PROD_API_URL } from '../../lib/api';
 import { useFavourites } from '../../hooks/useFavourites';
 import { useAuthGuard } from '../../hooks/useAuthGuard';
 import { useLocation } from '../../hooks/useLocation';
 
 interface MarketRate { id: string; emoji: string; image_url: string | null; name: string; te: string; today: number; prev: number; chg: number; unit: string; }
 interface ShopProduct { id: string; name: string; te: string; emoji: string; price: number; orig: number; unit: string; image_url: string | null; discount: number; }
+interface ApiBanner { id: string; image_url: string; sort_order: number; }
+
+const DEFAULT_BANNER_INTERVAL_MS = 10000;
 
 function apiToRate(p: ApiProduct): MarketRate {
   return { id: p.id, emoji: p.emoji || '🥦', image_url: imgUrl(p.image_url), name: p.name, te: p.telugu_name || '', today: Math.round(p.price), prev: Math.round(p.previous_price), chg: +(p.price - p.previous_price).toFixed(0), unit: p.unit };
@@ -104,6 +108,90 @@ const dl = StyleSheet.create({
   text: { fontFamily: FontFamily.numMed, fontSize: 10 },
 });
 
+/** Tries the local API first (where a banner uploaded via the local dashboard
+ *  actually lives), falling back to production only if that 404s (the usual
+ *  case when testing against prod-seeded data that was never synced down). */
+function BannerImage({ path, style }: { path: string; style: object }) {
+  const isAbsolute = path.startsWith('http');
+  const [useFallback, setUseFallback] = useState(false);
+  const uri = isAbsolute ? path : `${useFallback ? PROD_API_URL : BASE_URL}${path}`;
+  return (
+    <Image
+      source={{ uri }}
+      style={style}
+      contentFit="cover"
+      onError={() => { if (!isAbsolute && !useFallback) setUseFallback(true); }}
+    />
+  );
+}
+
+function BannerCarousel({ banners, intervalMs }: { banners: ApiBanner[]; intervalMs: number }) {
+  // Each page is exactly the full screen width — that's what pagingEnabled
+  // snaps to. Making the page narrower (e.g. to leave room for the card's
+  // side margins) left paging misaligned with the actual snap width, so the
+  // next banner peeked in at the edge. The side margins are applied *inside*
+  // each page instead, via the image's own width below.
+  const screenW = Dimensions.get('window').width;
+  const imageW = screenW - Spacing.lg * 2;
+  const scrollRef = useRef<ScrollView>(null);
+  const indexRef = useRef(0);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  // Auto-advance (interval set by the admin in the dashboard), wrapping back
+  // to the first banner at the end. Manual swipes reset the timer implicitly
+  // since this effect only depends on banners.length/intervalMs — the interval
+  // itself always reads the latest index via indexRef so it never fights a
+  // swipe that's already in progress.
+  // A plain ScrollView.scrollTo is used instead of FlatList's scrollToIndex —
+  // the latter doesn't reliably move a paged horizontal list on the web
+  // renderer, which is what Expo's web preview runs on.
+  useEffect(() => {
+    if (banners.length < 2) return;
+    const id = setInterval(() => {
+      const next = (indexRef.current + 1) % banners.length;
+      scrollRef.current?.scrollTo({ x: next * screenW, animated: true });
+      indexRef.current = next;
+      setActiveIndex(next);
+    }, intervalMs);
+    return () => clearInterval(id);
+  }, [banners.length, intervalMs, screenW]);
+
+  const onMomentumScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const index = Math.round(e.nativeEvent.contentOffset.x / screenW);
+    indexRef.current = index;
+    setActiveIndex(index);
+  };
+
+  if (banners.length === 0) {
+    return <Image source={BANNER_IMG} style={styles.banner} contentFit="cover" />;
+  }
+
+  return (
+    <View>
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={onMomentumScrollEnd}
+      >
+        {banners.map(b => (
+          <View key={b.id} style={{ width: screenW, alignItems: 'center' }}>
+            <BannerImage path={b.image_url} style={[styles.banner, { width: imageW, marginHorizontal: 0 }]} />
+          </View>
+        ))}
+      </ScrollView>
+      {banners.length > 1 && (
+        <View style={styles.bannerDots}>
+          {banners.map((b, i) => (
+            <View key={b.id} style={[styles.bannerDot, i === activeIndex && styles.bannerDotActive]} />
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
 /* ── screen ──────────────────────────────────────────────── */
 
 export default function HomeScreen() {
@@ -115,6 +203,8 @@ export default function HomeScreen() {
   const [query, setQuery] = useState('');
   const [rates, setRates] = useState<MarketRate[]>([]);
   const [allProducts, setAllProducts] = useState<ShopProduct[]>([]);
+  const [banners, setBanners] = useState<ApiBanner[]>([]);
+  const [bannerIntervalMs, setBannerIntervalMs] = useState(DEFAULT_BANNER_INTERVAL_MS);
 
   // The header's 文A button. Product names come from the API in both
   // languages, so this swaps the label without needing any translation layer;
@@ -125,7 +215,6 @@ export default function HomeScreen() {
 
   const now = new Date();
   const dateLine = `${now.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} | ${now.toLocaleDateString('en-IN', { weekday: 'long' })}`;
-  const lastUpdateLine = `${dateLine} • Last update: ${now.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
 
   const shareChickenRates = async () => {
     const lines = CHICKEN_RATES.map(c => `${c.name}: ₹${c.price}/${c.unit}`).join('\n');
@@ -142,6 +231,15 @@ export default function HomeScreen() {
     // Shop products come from the products table (orderable items)
     api.get<ApiProduct[]>('/api/products?limit=200')
       .then(data => setAllProducts(data.filter(p => p.is_active).map(apiToShop)))
+      .catch(() => {});
+    // Raw relative paths — resolved per-item in BannerCarousel with a
+    // local-first, prod-fallback <Image onError>, since a banner uploaded
+    // through the local dashboard only exists on the local API's disk.
+    api.get<ApiBanner[]>('/api/banners')
+      .then(data => setBanners(data))
+      .catch(() => {});
+    api.get<{ interval_seconds: number }>('/api/banners/settings')
+      .then(data => setBannerIntervalMs(data.interval_seconds * 1000))
       .catch(() => {});
   }, []);
 
@@ -222,7 +320,7 @@ export default function HomeScreen() {
         <View style={styles.rateHead}>
           <View style={{ flex: 1 }}>
             <Text style={sh.title}>Today&apos;s Vizag Rythu Bazar Rates</Text>
-            <Text style={styles.dateLine}>{lastUpdateLine}</Text>
+            <Text style={styles.dateLine}>{dateLine}</Text>
           </View>
           <Pressable onPress={() => router.push('/(tabs)/price' as any)} hitSlop={8}>
             <Text style={sh.action}>View All ›</Text>
@@ -243,10 +341,10 @@ export default function HomeScreen() {
           ))}
         </View>
 
-        {/* ── Your Favourite Vegetables ── */}
+        {/* ── Your Favourite Items ── */}
         <View style={{ height: Spacing.xl }} />
         <SectionHeader
-          title="Your Favourite Vegetables"
+          title="Your Favourite Items"
           icon={<Ionicons name="heart" size={18} color={Colors.primaryAccent} />}
           action="View All"
           onPress={() => router.push({ pathname: '/(tabs)/price', params: { cat: 'favourite' } } as any)}
@@ -272,7 +370,7 @@ export default function HomeScreen() {
               <MaterialCommunityIcons name="food-drumstick" size={17} color={Colors.danger} />
               <Text style={sh.title}>Vizag Chicken Rates</Text>
             </View>
-            <Text style={styles.dateLine}>{lastUpdateLine}</Text>
+            <Text style={styles.dateLine}>{dateLine}</Text>
           </View>
           <Pressable onPress={shareChickenRates} hitSlop={8} style={{ marginTop: 2 }}>
             <Ionicons name="share-social-outline" size={20} color={Colors.textSecondary} />
@@ -351,7 +449,7 @@ export default function HomeScreen() {
 
         {/* ── Banner ── */}
         <View style={{ height: Spacing.xl }} />
-        <Image source={BANNER_IMG} style={styles.banner} contentFit="cover" />
+        <BannerCarousel banners={banners} intervalMs={bannerIntervalMs} />
 
         {/* ── Today's Price Table ── */}
         <View style={{ height: Spacing.xl }} />
@@ -372,13 +470,10 @@ export default function HomeScreen() {
                 <Text style={styles.tableName} numberOfLines={1}>{label(r)}</Text>
                 {!!subLabel(r) && <Text style={styles.tableTe} numberOfLines={1}>{subLabel(r)}</Text>}
               </View>
-              <Text style={[
-                styles.tableToday,
-                r.chg > 0 && { color: Colors.danger },
-                r.chg < 0 && { color: Colors.primaryAccent },
-              ]}>
-                ₹{r.today}/{r.unit}
-              </Text>
+              <View style={styles.todayCell}>
+                <Text style={styles.tableToday} numberOfLines={1}>₹{r.today}/{r.unit}</Text>
+                <Delta chg={r.chg} />
+              </View>
               <Text style={styles.tablePrev}>₹{r.prev}/{r.unit}</Text>
             </Pressable>
           ))}
@@ -442,7 +537,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   circleBtnActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  locRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 },
+  locRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2, alignSelf: 'flex-start' },
   locText: { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textSecondary, maxWidth: '78%' },
   search: {
     flexDirection: 'row', alignItems: 'center', gap: Spacing.sm,
@@ -511,11 +606,14 @@ const styles = StyleSheet.create({
 
   /* banner */
   banner: { height: 118, marginHorizontal: Spacing.lg, borderRadius: Radius.xl },
+  bannerDots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5, marginTop: Spacing.sm },
+  bannerDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: Colors.border },
+  bannerDotActive: { width: 14, backgroundColor: Colors.primaryAccent },
 
   /* price table */
-  tableHead: { flexDirection: 'row', alignItems: 'flex-end', marginHorizontal: Spacing.lg, marginBottom: Spacing.sm },
-  colToday: { width: 78, textAlign: 'right', fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.primaryAccent },
-  colPrev:  { width: 78, textAlign: 'right', fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.textSecondary },
+  tableHead: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.md, marginHorizontal: Spacing.lg, marginBottom: Spacing.sm },
+  colToday: { width: 104, textAlign: 'center', fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.primaryAccent },
+  colPrev:  { width: 64, textAlign: 'center', fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.textSecondary },
   table: { marginHorizontal: Spacing.lg },
   tableRow: {
     flexDirection: 'row', alignItems: 'center', gap: Spacing.md,
@@ -524,8 +622,9 @@ const styles = StyleSheet.create({
   tableMeta: { flex: 1 },
   tableName: { fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.textPrimary },
   tableTe: { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textMuted, marginTop: 1 },
-  tableToday: { width: 78, textAlign: 'right', fontFamily: FontFamily.numBold, fontSize: FontSize.sm, color: Colors.textPrimary },
-  tablePrev:  { width: 78, textAlign: 'right', fontFamily: FontFamily.num, fontSize: FontSize.sm, color: Colors.textMuted },
+  todayCell: { width: 104, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
+  tableToday: { textAlign: 'right', fontFamily: FontFamily.numBold, fontSize: FontSize.sm, color: Colors.textPrimary },
+  tablePrev:  { width: 64, textAlign: 'right', fontFamily: FontFamily.num, fontSize: FontSize.sm, color: Colors.textMuted },
 });
 
 const locModal = StyleSheet.create({
