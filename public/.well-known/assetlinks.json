@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.appnitytechnologies.yzagfresh",
+      "sha256_cert_fingerprints": [
+        "5B:02:60:FB:A8:FF:A8:87:FF:33:A5:21:73:05:75:98:22:28:44:03:94:4C:5E:ED:17:E8:B9:5C:21:93:B8:BE"
+      ]
+    }
+  }
+]
