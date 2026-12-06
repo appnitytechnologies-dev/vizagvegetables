@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://api.yzagfresh.com';
+export const PROD_API_URL = 'https://api.yzagfresh.com';
+export const BASE_URL = process.env.EXPO_PUBLIC_API_URL || PROD_API_URL;
+const IS_LOCAL_BASE = BASE_URL.includes('localhost') || BASE_URL.includes('127.0.0.1');
 const TOKEN_KEY = 'user_token';
 
 /* ── In-memory token (sync access during session) ─────────── */
@@ -132,11 +134,15 @@ export interface ApiOrder {
   items:            ApiOrderItem[];
 }
 
-/** Returns full image URL — handles relative /uploads/... paths */
+/** Returns full image URL — handles relative /uploads/... paths.
+ *  Uploaded images live on disk on whichever server received the upload, not
+ *  in the shared DB, so a local API server never has production's files even
+ *  though it reads the same DB. Local dev falls back to prod for images only. */
 export function imgUrl(image_url: string | null | undefined): string | null {
   if (!image_url) return null;
   if (image_url.startsWith('http')) return image_url;
-  return `${BASE_URL}${image_url}`;
+  const base = IS_LOCAL_BASE ? PROD_API_URL : BASE_URL;
+  return `${base}${image_url}`;
 }
 
 /* ── Market types ─────────────────────────────────────────── */
