@@ -14,9 +14,9 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Colors } from '../constants/colors';
 import { FontFamily, FontSize } from '../constants/typography';
 import { Spacing, Radius, Shadow } from '../constants/spacing';
-import { selectAuth, updateUserName, setAvatarUrl } from '../store/authSlice';
+import { selectAuth, setProfile, setAvatarUrl } from '../store/authSlice';
 import { AppDispatch } from '../store';
-import { api, uploadFile, imgUrl } from '../lib/api';
+import { api, uploadFile, imgUrl, setToken } from '../lib/api';
 import Divider from '../components/ui/Divider';
 import PageHeader from '../components/ui/PageHeader';
 
@@ -90,6 +90,7 @@ export default function EditProfileScreen() {
 
   const [name,          setName]          = useState(auth.name || '');
   const [email,         setEmail]         = useState('');
+  const [phone,         setPhone]         = useState(auth.phone || '');
   const [profileImage,  setProfileImage]  = useState<string | null>(null);
   const [isNewImage,    setIsNewImage]    = useState(false);
   const [showImageMenu, setShowImageMenu] = useState(false);
@@ -154,6 +155,11 @@ export default function EditProfileScreen() {
       Alert.alert('Name required', 'Please enter your full name.');
       return;
     }
+    const trimmedPhone = phone.trim();
+    if (trimmedPhone && !/^\d{10}$/.test(trimmedPhone)) {
+      Alert.alert('Invalid phone number', 'Please enter a valid 10-digit mobile number.');
+      return;
+    }
     setLoading(true);
     setError('');
     try {
@@ -162,9 +168,12 @@ export default function EditProfileScreen() {
         await AsyncStorage.setItem('user_avatar', result.avatar_url);
         dispatch(setAvatarUrl(imgUrl(result.avatar_url)));
       }
-      await api.put('/api/users/profile', { name: name.trim(), email: email.trim() });
+      const result = await api.put<{ name: string; phone: string; token?: string }>('/api/users/profile', {
+        name: name.trim(), email: email.trim(), phone: trimmedPhone || null,
+      });
       await AsyncStorage.setItem('user_name', name.trim());
-      dispatch(updateUserName(name.trim()));
+      if (result.token) await setToken(result.token);
+      dispatch(setProfile({ name: result.name || name.trim(), phone: result.phone || '' }));
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.back();
     } catch (e: any) {
@@ -240,22 +249,20 @@ export default function EditProfileScreen() {
               icon="mail-outline"
             />
             <Divider />
-            {/* Phone is read-only — tied to OTP */}
             <FormField
               label="Phone Number"
-              value={auth.phone ? `+91 ${auth.phone}` : ''}
-              onChangeText={() => {}}
-              placeholder="Phone number"
+              value={phone}
+              onChangeText={t => setPhone(t.replace(/[^0-9]/g, '').slice(0, 10))}
+              placeholder="Enter your 10-digit mobile number"
               keyboardType="phone-pad"
               icon="call-outline"
-              editable={false}
             />
           </View>
 
           <View style={styles.noteCard}>
             <Ionicons name="information-circle-outline" size={16} color={Colors.textMuted} />
             <Text style={styles.noteText}>
-              Phone number is linked to your OTP login and cannot be changed here.
+              This number is used for order updates and support — make sure it is reachable.
             </Text>
           </View>
         </ScrollView>
