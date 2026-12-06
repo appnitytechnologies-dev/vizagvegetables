@@ -262,7 +262,7 @@ export default function EditProfileScreen() {
           <View style={styles.noteCard}>
             <Ionicons name="information-circle-outline" size={16} color={Colors.textMuted} />
             <Text style={styles.noteText}>
-              This number is used for order updates and support — make sure it's reachable.
+              This number is used for order updates and support — make sure it is reachable.
             </Text>
           </View>
         </ScrollView>
