@@ -20,30 +20,21 @@ import { useFavourites } from '../../hooks/useFavourites';
 import { useAuthGuard } from '../../hooks/useAuthGuard';
 import { useLocation } from '../../hooks/useLocation';
 
-interface MarketRate { id: string; emoji: string; image_url: string | null; name: string; te: string; today: number; prev: number; chg: number; unit: string; }
+interface MarketRate { id: string; emoji: string; image_url: string | null; name: string; te: string; today: number; prev: number; chg: number; unit: string; category_name: string; }
 interface ShopProduct { id: string; name: string; te: string; emoji: string; price: number; orig: number; unit: string; image_url: string | null; discount: number; }
 interface ApiBanner { id: string; image_url: string; sort_order: number; }
 
 const DEFAULT_BANNER_INTERVAL_MS = 10000;
 
 function apiToRate(p: ApiProduct): MarketRate {
-  return { id: p.id, emoji: p.emoji || '🥦', image_url: imgUrl(p.image_url), name: p.name, te: p.telugu_name || '', today: Math.round(p.price), prev: Math.round(p.previous_price), chg: +(p.price - p.previous_price).toFixed(0), unit: p.unit };
+  return { id: p.id, emoji: p.emoji || '🥦', image_url: imgUrl(p.image_url), name: p.name, te: p.telugu_name || '', today: Math.round(p.price), prev: Math.round(p.previous_price), chg: +(p.price - p.previous_price).toFixed(0), unit: p.unit, category_name: p.category_name };
 }
 function apiToShop(p: ApiProduct): ShopProduct {
   const discount = p.previous_price > p.price ? Math.round(((p.previous_price - p.price) / p.previous_price) * 100) : 0;
   return { id: p.id, name: p.name, te: p.telugu_name || '', emoji: p.emoji || '🥦', price: Math.round(p.price), orig: Math.round(p.previous_price), unit: p.unit, image_url: imgUrl(p.image_url), discount };
 }
 
-interface ChickenRate { id: string; emoji: string; image_url: string | null; name: string; price: number; unit: string; }
 const CHICKEN_TINTS = ['#FDEBEC', '#E6F6F3', '#EAF3FC', '#FDF3DC'];
-// Placeholder until the backend exposes a chicken-rates endpoint (there is no
-// /api/... source for these yet — replace with a fetched list once one exists).
-const CHICKEN_RATES: ChickenRate[] = [
-  { id: 'broiler',  emoji: '🐔', image_url: null, name: 'Broiler',          price: 145,  unit: 'kg' },
-  { id: 'dressed',  emoji: '🍗', image_url: null, name: 'Dressed Chicken',  price: 260,  unit: 'kg' },
-  { id: 'skinless', emoji: '🍖', image_url: null, name: 'Skinless Chicken', price: 270,  unit: 'kg' },
-  { id: 'egg',      emoji: '🥚', image_url: null, name: 'Egg',              price: 5.45, unit: 'each' },
-];
 
 type Lang = 'en' | 'te';
 
@@ -217,7 +208,7 @@ export default function HomeScreen() {
   const dateLine = `${now.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} | ${now.toLocaleDateString('en-IN', { weekday: 'long' })}`;
 
   const shareChickenRates = async () => {
-    const lines = CHICKEN_RATES.map(c => `${c.name}: ₹${c.price}/${c.unit}`).join('\n');
+    const lines = chickenRates.map(c => `${c.name}: ₹${c.today}/${c.unit}`).join('\n');
     try {
       await Share.share({ message: `🐔 Vizag Chicken Rates — ${dateLine}\n\n${lines}\n\nYZAG Fresh` });
     } catch { /* user cancelled or share sheet unavailable */ }
@@ -252,6 +243,7 @@ export default function HomeScreen() {
   const shopProducts = q ? allProducts.filter(match) : allProducts.slice(0, 4);
   const bestBuys     = [...rates].sort((a, b) => a.chg - b.chg).slice(0, 8);
   const tableRates   = q ? rates.filter(match) : rates.slice(0, 8);
+  const chickenRates = rates.filter(r => r.category_name.toLowerCase() === 'non veg');
 
   const toggleFav = (id: string) =>
     guard({ type: 'TOGGLE_FAVOURITE', payload: id, returnTo: '/(tabs)/home' }, () => toggle(id));
@@ -363,28 +355,32 @@ export default function HomeScreen() {
         )}
 
         {/* ── Vizag Chicken Rates ── */}
-        <View style={{ height: Spacing.xl }} />
-        <View style={styles.rateHead}>
-          <View style={{ flex: 1 }}>
-            <View style={sh.left}>
-              <MaterialCommunityIcons name="food-drumstick" size={17} color={Colors.danger} />
-              <Text style={sh.title}>Vizag Chicken Rates</Text>
+        {chickenRates.length > 0 && (
+          <>
+            <View style={{ height: Spacing.xl }} />
+            <View style={styles.rateHead}>
+              <View style={{ flex: 1 }}>
+                <View style={sh.left}>
+                  <MaterialCommunityIcons name="food-drumstick" size={17} color={Colors.danger} />
+                  <Text style={sh.title}>Vizag Chicken Rates</Text>
+                </View>
+                <Text style={styles.dateLine}>{dateLine}</Text>
+              </View>
+              <Pressable onPress={shareChickenRates} hitSlop={8} style={{ marginTop: 2 }}>
+                <Ionicons name="share-social-outline" size={20} color={Colors.textSecondary} />
+              </Pressable>
             </View>
-            <Text style={styles.dateLine}>{dateLine}</Text>
-          </View>
-          <Pressable onPress={shareChickenRates} hitSlop={8} style={{ marginTop: 2 }}>
-            <Ionicons name="share-social-outline" size={20} color={Colors.textSecondary} />
-          </Pressable>
-        </View>
-        <View style={styles.chickenGrid}>
-          {CHICKEN_RATES.map((c, i) => (
-            <View key={c.id} style={[styles.chickenCard, { backgroundColor: CHICKEN_TINTS[i % CHICKEN_TINTS.length] }]}>
-              <Produce url={c.image_url} emoji={c.emoji} size={54} tint="transparent" radius={12} />
-              <Text style={styles.chickenName} numberOfLines={1}>{c.name}</Text>
-              <Text style={styles.chickenPrice}>₹{c.price}/{c.unit}</Text>
+            <View style={styles.chickenGrid}>
+              {chickenRates.map((c, i) => (
+                <View key={c.id} style={[styles.chickenCard, { backgroundColor: CHICKEN_TINTS[i % CHICKEN_TINTS.length] }]}>
+                  <Produce url={c.image_url} emoji={c.emoji} size={54} tint="transparent" radius={12} />
+                  <Text style={styles.chickenName} numberOfLines={1}>{label(c)}</Text>
+                  <Text style={styles.chickenPrice}>₹{c.today}/{c.unit}</Text>
+                </View>
+              ))}
             </View>
-          ))}
-        </View>
+          </>
+        )}
 
         {/* ── Shopping List ── */}
         <View style={{ height: Spacing.xl }} />
