@@ -10,8 +10,10 @@ import { UserLocation, isOpenNow } from '../lib/marketsData';
 import { haversineKm, formatKm } from '../utils/distance';
 
 /** Row used by the Rythu Bazars and Local Markets list screens: thumbnail,
- *  rating, distance/hours, an open/closed pill and a chevron to drill in. */
-export default function MarketListRow({ m, userLocation }: { m: ApiMarket; userLocation: UserLocation }) {
+ *  rating, distance/hours, an open/closed pill and a chevron to drill in.
+ *  `showRating` defaults to true for the dedicated list screens; the Markets
+ *  tab hides rating/vendor counts for now by passing it false. */
+export default function MarketListRow({ m, userLocation, showRating = true }: { m: ApiMarket; userLocation: UserLocation; showRating?: boolean }) {
   const open     = isOpenNow(m.open_hour, m.close_hour);
   const firstImg = m.images?.[0] ? imgUrl(m.images[0]) : null;
   const dist = userLocation && m.lat && m.lng
@@ -32,11 +34,13 @@ export default function MarketListRow({ m, userLocation }: { m: ApiMarket; userL
 
       <View style={styles.info}>
         <Text style={styles.name} numberOfLines={1}>{m.name}</Text>
-        <View style={styles.metaRow}>
-          <Ionicons name="star" size={12} color="#F59E0B" />
-          <Text style={styles.meta}>{m.rating}</Text>
-          {m.reviews_count > 0 && <Text style={styles.meta}>({m.reviews_count} reviews)</Text>}
-        </View>
+        {showRating && (
+          <View style={styles.metaRow}>
+            <Ionicons name="star" size={12} color="#F59E0B" />
+            <Text style={styles.meta}>{m.rating}</Text>
+            {m.reviews_count > 0 && <Text style={styles.meta}>({m.reviews_count} reviews)</Text>}
+          </View>
+        )}
         <View style={styles.metaRow}>
           <Ionicons name="location-outline" size={11} color={Colors.textMuted} />
           <Text style={styles.meta}>{dist ?? '—'}</Text>

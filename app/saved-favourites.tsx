@@ -20,7 +20,7 @@ export default function SavedFavourites() {
   const [loading,  setLoading]  = useState(true);
 
   useEffect(() => {
-    api.get<ApiProduct[]>('/api/products?limit=200')
+    api.get<ApiProduct[]>('/api/market-rates?limit=500')
       .then(setProducts)
       .catch(() => {})
       .finally(() => setLoading(false));
