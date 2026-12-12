@@ -38,6 +38,44 @@ const CHICKEN_TINTS = ['#FDEBEC', '#E6F6F3', '#EAF3FC', '#FDF3DC'];
 
 type Lang = 'en' | 'te';
 
+/* ── static UI copy (toggled by the EN/TE header button) ──── */
+const UI = {
+  en: {
+    search:      (n: number) => `Search ${n || ''} items…`.replace('  ', ' '),
+    ratesTitle:  "Today's Vizag Rythu Bazar Rates",
+    viewAll:     'View All',
+    favTitle:    'Your Favourite Items',
+    favEmpty:    'Tap ♡ on any item to follow its price here',
+    chickenTitle:'Vizag Chicken Rates',
+    shopTitle:   'Shopping List',
+    seeAll:      'See all',
+    view:        'view',
+    bestBuyTitle:'Best Buy Today',
+    tableTitle:  "Today's Price Table",
+    today:       'Today',
+    yesterday:   'Yesterday',
+    noItems:     'No items found',
+    noItemsFor:  (query: string) => `We couldn't find anything for "${query}"`,
+  },
+  te: {
+    search:      (n: number) => `${n || ''} వస్తువులను వెతకండి…`.replace('  ', ' '),
+    ratesTitle:  'నేటి విశాఖ రైతు బజార్ ధరలు',
+    viewAll:     'అన్నీ చూడండి',
+    favTitle:    'మీ ఇష్టమైన వస్తువులు',
+    favEmpty:    'ధరను ఇక్కడ చూడటానికి ఏదైనా వస్తువుపై ♡ నొక్కండి',
+    chickenTitle:'విశాఖ చికెన్ ధరలు',
+    shopTitle:   'షాపింగ్ జాబితా',
+    seeAll:      'అన్నీ చూడండి',
+    view:        'చూడండి',
+    bestBuyTitle:'ఈరోజు ఉత్తమ కొనుగోళ్లు',
+    tableTitle:  'నేటి ధరల పట్టిక',
+    today:       'నేడు',
+    yesterday:   'నిన్న',
+    noItems:     'ఏమీ కనబడలేదు',
+    noItemsFor:  (query: string) => `"${query}" కోసం ఏమీ కనబడలేదు`,
+  },
+} as const;
+
 /* ── small building blocks ───────────────────────────────── */
 
 function SectionHeader({ title, icon, action, onPress }: {
@@ -97,6 +135,31 @@ function Delta({ chg }: { chg: number }) {
 const dl = StyleSheet.create({
   pill: { flexDirection: 'row', alignItems: 'center', gap: 1, borderRadius: Radius.full, paddingHorizontal: 5, paddingVertical: 2 },
   text: { fontFamily: FontFamily.numMed, fontSize: 10 },
+});
+
+function NoResults({ query, lang }: { query: string; lang: Lang }) {
+  const ui = UI[lang];
+  return (
+    <View style={nr.wrap}>
+      <View style={nr.iconWrap}>
+        <Ionicons name="search-outline" size={26} color={Colors.textMuted} />
+      </View>
+      <Text style={nr.title}>{ui.noItems}</Text>
+      <Text style={nr.sub} numberOfLines={1}>{ui.noItemsFor(query)}</Text>
+    </View>
+  );
+}
+
+const nr = StyleSheet.create({
+  wrap: { alignItems: 'center', justifyContent: 'center', paddingVertical: Spacing.xxl, paddingHorizontal: Spacing.lg },
+  iconWrap: {
+    width: 56, height: 56, borderRadius: 28,
+    backgroundColor: '#F2F3F5',
+    alignItems: 'center', justifyContent: 'center',
+    marginBottom: Spacing.sm,
+  },
+  title: { fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.textPrimary },
+  sub:   { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textMuted, marginTop: 2, maxWidth: 260, textAlign: 'center' },
 });
 
 /** Tries the local API first (where a banner uploaded via the local dashboard
@@ -198,9 +261,9 @@ export default function HomeScreen() {
   const [bannerIntervalMs, setBannerIntervalMs] = useState(DEFAULT_BANNER_INTERVAL_MS);
 
   // The header's 文A button. Product names come from the API in both
-  // languages, so this swaps the label without needing any translation layer;
-  // section headings stay in English.
+  // languages; static section headings/labels come from the UI dict above.
   const [lang, setLang] = useState<Lang>('en');
+  const ui = UI[lang];
   const label = (it: { name: string; te: string }) => (lang === 'te' && it.te ? it.te : it.name);
   const subLabel = (it: { name: string; te: string }) => (lang === 'te' ? it.name : it.te);
 
@@ -291,7 +354,7 @@ export default function HomeScreen() {
           <Ionicons name="search" size={17} color={Colors.textMuted} />
           <TextInput
             style={styles.searchInput}
-            placeholder={`Search ${rates.length || ''} items…`.replace('  ', ' ')}
+            placeholder={ui.search(rates.length)}
             placeholderTextColor={Colors.textMuted}
             value={query}
             onChangeText={setQuery}
@@ -311,38 +374,42 @@ export default function HomeScreen() {
         {/* ── Today's Rythu Bazar Rates ── */}
         <View style={styles.rateHead}>
           <View style={{ flex: 1 }}>
-            <Text style={sh.title}>Today&apos;s Vizag Rythu Bazar Rates</Text>
+            <Text style={sh.title}>{ui.ratesTitle}</Text>
             <Text style={styles.dateLine}>{dateLine}</Text>
           </View>
           <Pressable onPress={() => router.push('/(tabs)/price' as any)} hitSlop={8}>
-            <Text style={sh.action}>View All ›</Text>
+            <Text style={sh.action}>{ui.viewAll} ›</Text>
           </Pressable>
         </View>
 
-        <View style={styles.grid}>
-          {gridRates.map((r, i) => (
-            <Pressable
-              key={r.id}
-              style={[styles.gridCard, { backgroundColor: TINTS[i % TINTS.length] }]}
-              onPress={() => router.push('/(tabs)/price' as any)}
-            >
-              <Produce url={r.image_url} emoji={r.emoji} size={62} tint="transparent" radius={12} />
-              <Text style={styles.gridName} numberOfLines={1}>{label(r)}</Text>
-              <Text style={styles.gridPrice}>₹{r.today}/{r.unit}</Text>
-            </Pressable>
-          ))}
-        </View>
+        {q && gridRates.length === 0 ? (
+          <NoResults query={query} lang={lang} />
+        ) : (
+          <View style={styles.grid}>
+            {gridRates.map((r, i) => (
+              <Pressable
+                key={r.id}
+                style={[styles.gridCard, { backgroundColor: TINTS[i % TINTS.length] }]}
+                onPress={() => router.push('/(tabs)/price' as any)}
+              >
+                <Produce url={r.image_url} emoji={r.emoji} size={62} tint="transparent" radius={12} />
+                <Text style={styles.gridName} numberOfLines={1}>{label(r)}</Text>
+                <Text style={styles.gridPrice}>₹{r.today}/{r.unit}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
 
         {/* ── Your Favourite Items ── */}
         <View style={{ height: Spacing.xl }} />
         <SectionHeader
-          title="Your Favourite Items"
+          title={ui.favTitle}
           icon={<Ionicons name="heart" size={18} color={Colors.primaryAccent} />}
-          action="View All"
+          action={ui.viewAll}
           onPress={() => router.push({ pathname: '/(tabs)/price', params: { cat: 'favourite' } } as any)}
         />
         {favRates.length === 0 ? (
-          <Text style={styles.empty}>Tap ♡ on any item to follow its price here</Text>
+          <Text style={styles.empty}>{ui.favEmpty}</Text>
         ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.favRow}>
             {favRates.map((r, i) => (
@@ -362,7 +429,7 @@ export default function HomeScreen() {
               <View style={{ flex: 1 }}>
                 <View style={sh.left}>
                   <MaterialCommunityIcons name="food-drumstick" size={17} color={Colors.danger} />
-                  <Text style={sh.title}>Vizag Chicken Rates</Text>
+                  <Text style={sh.title}>{ui.chickenTitle}</Text>
                 </View>
                 <Text style={styles.dateLine}>{dateLine}</Text>
               </View>
@@ -373,9 +440,13 @@ export default function HomeScreen() {
             <View style={styles.chickenGrid}>
               {chickenRates.map((c, i) => (
                 <View key={c.id} style={[styles.chickenCard, { backgroundColor: CHICKEN_TINTS[i % CHICKEN_TINTS.length] }]}>
-                  <Produce url={c.image_url} emoji={c.emoji} size={54} tint="transparent" radius={12} />
-                  <Text style={styles.chickenName} numberOfLines={1}>{label(c)}</Text>
-                  <Text style={styles.chickenPrice}>₹{c.today}/{c.unit}</Text>
+                  <Produce url={c.image_url} emoji={c.emoji} size={68} tint="transparent" radius={14} />
+                  <View style={styles.chickenInfo}>
+                    <Text style={styles.chickenName} numberOfLines={1}>{label(c)}</Text>
+                    <Text style={styles.chickenPrice} numberOfLines={1}>
+                      ₹{c.today}<Text style={styles.chickenUnit}>/{c.unit}</Text>
+                    </Text>
+                  </View>
                 </View>
               ))}
             </View>
@@ -385,11 +456,12 @@ export default function HomeScreen() {
         {/* ── Shopping List ── */}
         <View style={{ height: Spacing.xl }} />
         <SectionHeader
-          title="Shopping List"
+          title={ui.shopTitle}
           icon={<Ionicons name="cart-outline" size={19} color={Colors.textPrimary} />}
-          action="See all"
+          action={ui.seeAll}
           onPress={() => router.push('/(tabs)/shop' as any)}
         />
+        {q && shopProducts.length === 0 ? <NoResults query={query} lang={lang} /> : (
         <View style={styles.shopGrid}>
           {shopProducts.map(p => (
             <View key={p.id} style={styles.shopCard}>
@@ -410,17 +482,18 @@ export default function HomeScreen() {
                     style={styles.viewBtn}
                     onPress={() => router.push({ pathname: '/shop-details', params: { id: p.id } } as any)}
                   >
-                    <Text style={styles.viewBtnText}>view</Text>
+                    <Text style={styles.viewBtnText}>{ui.view}</Text>
                   </Pressable>
                 </View>
               </View>
             </View>
           ))}
         </View>
+        )}
 
         {/* ── Best Buy Today ── */}
         <View style={{ height: Spacing.xl }} />
-        <SectionHeader title="Best Buy Today" />
+        <SectionHeader title={ui.bestBuyTitle} />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.bestRow}>
           {bestBuys.map((r, i) => (
             <Pressable key={r.id} style={styles.bestCard} onPress={() => router.push('/(tabs)/price' as any)}>
@@ -450,10 +523,11 @@ export default function HomeScreen() {
         {/* ── Today's Price Table ── */}
         <View style={{ height: Spacing.xl }} />
         <View style={styles.tableHead}>
-          <Text style={[sh.title, { flex: 1 }]}>Today&apos;s Price Table</Text>
-          <Text style={styles.colToday}>Today</Text>
-          <Text style={styles.colPrev}>Yesterday</Text>
+          <Text style={[sh.title, { flex: 1 }]}>{ui.tableTitle}</Text>
+          <Text style={styles.colToday}>{ui.today}</Text>
+          <Text style={styles.colPrev}>{ui.yesterday}</Text>
         </View>
+        {q && tableRates.length === 0 ? <NoResults query={query} lang={lang} /> : (
         <View style={styles.table}>
           {tableRates.map((r, i) => (
             <Pressable
@@ -474,6 +548,7 @@ export default function HomeScreen() {
             </Pressable>
           ))}
         </View>
+        )}
       </ScrollView>
 
       {/* Location picker modal */}
@@ -564,10 +639,13 @@ const styles = StyleSheet.create({
   chickenGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginHorizontal: Spacing.lg },
   chickenCard: {
     width: '47.6%', borderRadius: Radius.lg,
-    paddingVertical: Spacing.lg, paddingHorizontal: Spacing.md, alignItems: 'center',
+    flexDirection: 'row', alignItems: 'center', gap: Spacing.sm,
+    paddingVertical: Spacing.md, paddingHorizontal: Spacing.sm,
   },
-  chickenName: { fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.textPrimary, marginTop: 8 },
-  chickenPrice: { fontFamily: FontFamily.numBold, fontSize: FontSize.md, color: Colors.textPrimary, marginTop: 2 },
+  chickenInfo:  { flex: 1 },
+  chickenName:  { fontFamily: FontFamily.bold, fontSize: FontSize.sm, color: Colors.textPrimary },
+  chickenPrice: { fontFamily: FontFamily.numBold, fontSize: FontSize.lg, color: Colors.primary, marginTop: 4 },
+  chickenUnit:  { fontFamily: FontFamily.numMed, fontSize: FontSize.xs, color: Colors.primary },
 
   /* shopping list */
   shopGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md, marginHorizontal: Spacing.lg },

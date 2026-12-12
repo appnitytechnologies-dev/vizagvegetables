@@ -150,7 +150,7 @@ export default function CartScreen() {
 
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={[styles.scroll, { paddingBottom: (insets.bottom || Spacing.lg) + 88 }]}
+        contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + Spacing.xxxl + 88 }]}
         showsVerticalScrollIndicator={false}
       >
         {/* Delivery strip */}
@@ -189,7 +189,7 @@ export default function CartScreen() {
       </ScrollView>
 
       {/* ── Sticky bottom bar ── */}
-      <View style={[styles.bottomBar, { paddingBottom: insets.bottom || Spacing.lg }]}>
+      <View style={[styles.bottomBar, { paddingBottom: insets.bottom + Spacing.xxxl }]}>
         <View style={styles.totalBox}>
           <Text style={styles.totalLabel}>Total</Text>
           <Text style={styles.totalValue}>₹{grandTotal}</Text>

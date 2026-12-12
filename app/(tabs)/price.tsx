@@ -143,14 +143,27 @@ function PriceGridItem({ item, tint, label, subLabel, isFav, onToggleFav }: {
   );
 }
 
-function EmptyState({ category }: { category: Category }) {
-  const message = category === 'favourite'
-    ? "You don't have any favourites yet. Tap the ♡ on an item to add it here."
-    : 'No items found.';
+function EmptyState({ category, query }: { category: Category; query: string }) {
+  if (category === 'favourite' && !query) {
+    return (
+      <View style={emptyStyles.wrap}>
+        <View style={emptyStyles.iconWrap}>
+          <Ionicons name="heart-outline" size={26} color={Colors.textMuted} />
+        </View>
+        <Text style={emptyStyles.title}>No favourites yet</Text>
+        <Text style={emptyStyles.sub}>Tap the ♡ on an item to add it here.</Text>
+      </View>
+    );
+  }
   return (
     <View style={emptyStyles.wrap}>
-      {category === 'favourite' && <Ionicons name="heart-outline" size={40} color={Colors.textMuted} />}
-      <Text style={emptyStyles.text}>{message}</Text>
+      <View style={emptyStyles.iconWrap}>
+        <Ionicons name="search-outline" size={26} color={Colors.textMuted} />
+      </View>
+      <Text style={emptyStyles.title}>No items found</Text>
+      {!!query && (
+        <Text style={emptyStyles.sub} numberOfLines={1}>We couldn&apos;t find anything for &quot;{query}&quot;</Text>
+      )}
     </View>
   );
 }
@@ -302,7 +315,7 @@ export default function PriceScreen() {
           style={{ flex: 1 }}
           columnWrapperStyle={filtered.length ? { gap: COL_GAP, paddingHorizontal: H_PAD } : undefined}
           contentContainerStyle={{ flexGrow: 1, gap: COL_GAP, paddingTop: Spacing.sm, paddingBottom: 100 }}
-          ListEmptyComponent={<EmptyState category={category} />}
+          ListEmptyComponent={<EmptyState category={category} query={query} />}
           renderItem={({ item, index }) => (
             <PriceGridItem
               item={item}
@@ -321,7 +334,7 @@ export default function PriceScreen() {
           keyExtractor={i => i.id}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ flexGrow: 1, paddingTop: Spacing.sm, paddingHorizontal: H_PAD, paddingBottom: 100 }}
-          ListEmptyComponent={<EmptyState category={category} />}
+          ListEmptyComponent={<EmptyState category={category} query={query} />}
           renderItem={({ item, index }) => (
             <PriceRowItem
               item={item}
@@ -382,12 +395,24 @@ const emptyStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Spacing.xxl,
-    gap: Spacing.sm,
   },
-  text: {
-    fontFamily: FontFamily.medium,
-    fontSize: FontSize.md,
+  iconWrap: {
+    width: 56, height: 56, borderRadius: 28,
+    backgroundColor: '#F2F3F5',
+    alignItems: 'center', justifyContent: 'center',
+    marginBottom: Spacing.sm,
+  },
+  title: {
+    fontFamily: FontFamily.semiBold,
+    fontSize: FontSize.sm,
+    color: Colors.textPrimary,
+  },
+  sub: {
+    fontFamily: FontFamily.regular,
+    fontSize: FontSize.xs,
     color: Colors.textMuted,
+    marginTop: 2,
+    maxWidth: 260,
     textAlign: 'center',
   },
 });

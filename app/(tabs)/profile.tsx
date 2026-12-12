@@ -93,10 +93,9 @@ export default function ProfileScreen() {
   const auth     = useSelector(selectAuth);
   const dispatch = useDispatch<AppDispatch>();
   const { ids }  = useFavourites();
-  const [orderCount,    setOrderCount]    = useState(0);
-  const [allProducts,   setAllProducts]   = useState<{ id: string }[]>([]);
+  const [orderCount, setOrderCount] = useState(0);
 
-  const favProductCount = allProducts.filter(p => ids.includes(p.id)).length;
+  const favProductCount = ids.length;
 
   const initials  = getInitials(auth.name) || 'U';
   const avatarUrl = auth.avatarUrl;
@@ -106,9 +105,6 @@ export default function ProfileScreen() {
     api.get<ApiOrder[]>('/api/orders/my').then(o => setOrderCount(o.length)).catch(() => {});
     api.get<{ avatar_url?: string | null }>('/api/users/profile')
       .then(d => { if (d.avatar_url) dispatch(setAvatarUrl(imgUrl(d.avatar_url))); })
-      .catch(() => {});
-    api.get<{ id: string }[]>('/api/products?limit=500')
-      .then(ps => setAllProducts(ps))
       .catch(() => {});
   }, [auth.isLoggedIn]);
 

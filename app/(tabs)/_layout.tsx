@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { useSelector, useDispatch } from 'react-redux';
 import { Colors } from '../../constants/colors';
 import { FontFamily, FontSize } from '../../constants/typography';
-import { Shadow, Spacing } from '../../constants/spacing';
+import { Shadow, Spacing, Radius } from '../../constants/spacing';
 import { useCart } from '../../hooks/useCart';
 import { AppDispatch } from '../../store';
 import { selectIsGuest, setPendingAction } from '../../store/authSlice';
@@ -51,11 +51,11 @@ function TabBar({ state, navigation }: any) {
 
           return (
             <Pressable key={route.key} onPress={onPress} style={styles.tabItem}>
-              <View style={styles.iconWrap}>
+              <View style={[styles.iconWrap, focused && styles.iconWrapActive]}>
                 <TabIcon
                   name={tab.name}
-                  size={24}
-                  color={focused ? Colors.primary : Colors.textMuted}
+                  size={20}
+                  color={focused ? Colors.textInverse : Colors.textMuted}
                 />
                 {tab.name === 'shop' && count > 0 && (
                   <View style={styles.badge}>
@@ -102,6 +102,7 @@ const styles = StyleSheet.create({
   tabBar: {
     flexDirection: 'row',
     paddingTop: Spacing.sm,
+    paddingHorizontal: Spacing.xs,
     backgroundColor: Colors.surface,
     borderTopWidth: 1,
     borderTopColor: Colors.border,
@@ -110,10 +111,17 @@ const styles = StyleSheet.create({
   tabItem: {
     flex: 1,
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 2,
   },
   iconWrap: {
     position: 'relative',
+  },
+  iconWrapActive: {
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.full,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
   },
   badge: {
     position: 'absolute',
