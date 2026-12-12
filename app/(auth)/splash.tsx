@@ -1,18 +1,18 @@
-import { useEffect, useState } from 'react';
-import { Text, StyleSheet, Image } from 'react-native';
-import Animated, {
-  useSharedValue,
+import { router } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useEffect, useState } from "react";
+import { Image, StyleSheet } from "react-native";
+import {
   useAnimatedStyle,
+  useSharedValue,
   withSpring,
   withTiming,
-} from 'react-native-reanimated';
-import { router } from 'expo-router';
-import { useSelector } from 'react-redux';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { StatusBar } from 'expo-status-bar';
-import { Colors } from '../../constants/colors';
-import { FontFamily, FontSize } from '../../constants/typography';
-import { selectAuth } from '../../store/authSlice';
+} from "react-native-reanimated";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useSelector } from "react-redux";
+import { Colors } from "../../constants/colors";
+import { FontFamily, FontSize } from "../../constants/typography";
+import { selectAuth } from "../../store/authSlice";
 
 export default function SplashScreen() {
   const scale = useSharedValue(0.6);
@@ -43,11 +43,11 @@ export default function SplashScreen() {
   useEffect(() => {
     if (!minTimeElapsed || !auth.hydrated) return;
     if (auth.isLoggedIn && auth.phone) {
-      router.replace('/(tabs)/home' as any);
+      router.replace("/(tabs)/home" as any);
     } else if (auth.isLoggedIn && !auth.phone) {
-      router.replace('/(auth)/complete-profile' as any);
+      router.replace("/(auth)/complete-profile" as any);
     } else {
-      router.replace('/(auth)/get-started');
+      router.replace("/(auth)/get-started");
     }
   }, [minTimeElapsed, auth.hydrated, auth.isLoggedIn, auth.phone]);
 
@@ -55,7 +55,13 @@ export default function SplashScreen() {
     <SafeAreaView style={styles.container}>
       <StatusBar style="light" />
 
-      <Animated.View style={[styles.logoWrap, logoStyle]}>
+      <Image
+        source={require("../../assets/images/splashscreen.jpeg")}
+        style={styles.container}
+        resizeMode="contain"
+      />
+
+      {/* <Animated.View style={[styles.logoWrap, logoStyle]}>
         <Image
           source={require('../../assets/images/splash-icon.png')}
           style={styles.logoImage}
@@ -71,7 +77,7 @@ export default function SplashScreen() {
         />
         <Text style={styles.subtitleLine}>Local. Fresh. Connected.</Text>
         <Text style={styles.subtitleLine}>Market Updates</Text>
-      </Animated.View>
+      </Animated.View> */}
     </SafeAreaView>
   );
 }
@@ -80,12 +86,12 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.primaryDark,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   logoWrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     marginBottom: 18,
   },
   logoImage: {
@@ -93,7 +99,7 @@ const styles = StyleSheet.create({
     height: 160,
   },
   textWrap: {
-    alignItems: 'center',
+    alignItems: "center",
   },
   logoText: {
     width: 200,
@@ -103,9 +109,9 @@ const styles = StyleSheet.create({
   subtitleLine: {
     fontFamily: FontFamily.regular,
     fontSize: FontSize.sm,
-    color: '#93FFBA',
+    color: "#93FFBA",
     letterSpacing: 2,
-    textAlign: 'center',
+    textAlign: "center",
     lineHeight: 22,
   },
 });
