@@ -45,12 +45,6 @@ function FeaturedCard({ m, userLocation }: { m: ApiMarket; userLocation: UserLoc
       </View>
       <View style={featCard.info}>
         <View style={featCard.metaRow}>
-          <Ionicons name="star" size={12} color="#F59E0B" />
-          <Text style={featCard.metaBold}>{m.rating}</Text>
-          <Text style={featCard.metaDot}>·</Text>
-          <Text style={featCard.meta}>{m.vendors_count} vendors</Text>
-        </View>
-        <View style={featCard.metaRow}>
           <Text style={featCard.meta}>{dist ?? '—'}</Text>
           <Text style={featCard.metaDot}>·</Text>
           <Text style={featCard.meta}>{m.opens} – {m.closes}</Text>
@@ -71,7 +65,6 @@ const featCard = StyleSheet.create({
   nameOverlayText: { fontFamily: FontFamily.bold, fontSize: FontSize.sm, color: '#fff' },
   info:      { padding: Spacing.md, gap: 4 },
   metaRow:   { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  metaBold:  { fontFamily: FontFamily.semiBold, fontSize: FontSize.xs, color: Colors.textPrimary },
   metaDot:   { fontSize: FontSize.xs, color: Colors.textMuted },
   meta:      { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textMuted },
 });
@@ -191,7 +184,7 @@ export default function MarketsScreen() {
             </View>
             <View style={styles.listGroup}>
               {filteredRythu.length > 0
-                ? filteredRythu.map(m => <MarketListRow key={m.id} m={m} userLocation={userLocation} />)
+                ? filteredRythu.map(m => <MarketListRow key={m.id} m={m} userLocation={userLocation} showRating={false} />)
                 : <Text style={styles.empty}>No Rythu Bazars match your search</Text>
               }
             </View>
@@ -220,7 +213,7 @@ export default function MarketsScreen() {
             </View>
             <View style={styles.listGroup}>
               {filteredLocal.length > 0
-                ? filteredLocal.map(m => <MarketListRow key={m.id} m={m} userLocation={userLocation} />)
+                ? filteredLocal.map(m => <MarketListRow key={m.id} m={m} userLocation={userLocation} showRating={false} />)
                 : <Text style={styles.empty}>No markets on {DAY_FULL[selDay]}</Text>
               }
             </View>
